@@ -1234,6 +1234,31 @@ const docTemplate = `{
                 }
             }
         },
+        "configmodels.ChargingDataInfo": {
+            "type": "object",
+            "properties": {
+                "metering-method": {
+                    "description": "DURATION, VOLUME, DURATION_VOLUME or EVENT; unset is none",
+                    "type": "string"
+                },
+                "offline": {
+                    "description": "whether offline charging applies; unset leaves the PDU session's default charging method",
+                    "type": "boolean"
+                },
+                "online": {
+                    "description": "whether online charging applies; unset leaves the PDU session's default charging method",
+                    "type": "boolean"
+                },
+                "rating-group": {
+                    "description": "rating group the rule's usage is charged under; required, and not 0, which reads as unset",
+                    "type": "integer"
+                },
+                "service-id": {
+                    "description": "service identifier; 0 is none",
+                    "type": "integer"
+                }
+            }
+        },
         "configmodels.CreateUserAccountParams": {
             "type": "object",
             "properties": {
@@ -1438,6 +1463,9 @@ const docTemplate = `{
                 "bitrate-unit": {
                     "description": "data rate unit for uplink and downlink",
                     "type": "string"
+                },
+                "charging-data": {
+                    "$ref": "#/definitions/configmodels.ChargingDataInfo"
                 },
                 "dest-port-end": {
                     "description": "port range end",

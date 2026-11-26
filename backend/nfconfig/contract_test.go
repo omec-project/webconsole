@@ -6,6 +6,7 @@ package nfconfig
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"github.com/omec-project/openapi/v2/nfConfigApi"
 	"github.com/omec-project/openapi/v2/nfconfigpoll"
 	"github.com/omec-project/webconsole/configmodels"
+	"github.com/omec-project/webconsole/dbadapter"
 )
 
 // The network functions poll these routes and decode them with nfconfigpoll.FetchJSON into the types of
@@ -283,4 +285,75 @@ func TestRoutesRequireTheAcceptHeaderThePollersSend(t *testing.T) {
 	if err != nil || json.Unmarshal(raw, &served) != nil || len(served) == 0 {
 		t.Errorf("the poller's request was not answered with a configuration: %s (%v)", raw, err)
 	}
+}
+
+// The online and offline flags are tri-state from the stored slice to the PCF's poll: a flag the
+// operator set, false included, reaches the PCF as set, and one left unset reaches it absent, not
+// false: neither flag set would otherwise reach it as both false, which TS 29.512 Table 5.6.2.11-1
+// NOTE 1 forbids.
+// The slice is read from the database the way the webconsole reads it, served by the real route and
+// decoded with the pollers' fetch.
+func TestThePCFPollsChargingDataAsStored(t *testing.T) {
+	slice := makePolicyControlNetworkSlice("001", "01", "1", contractSdA, nil, []configmodels.SliceApplicationFilteringRules{
+		ruleWithChargingData("flags-unset", &configmodels.ChargingDataInfo{RatingGroup: 10}),
+		ruleWithChargingData("online-false", &configmodels.ChargingDataInfo{RatingGroup: 11, Online: ptr(false), Offline: ptr(true)}),
+		ruleWithChargingData("online-true", &configmodels.ChargingDataInfo{RatingGroup: 12, Online: ptr(true)}),
+		ruleWithChargingData("no-charging", nil),
+	})
+	originalDBClient := dbadapter.CommonDBClient
+	defer func() { dbadapter.CommonDBClient = originalDBClient }()
+	dbadapter.CommonDBClient = &MockDBClient{Slices: []configmodels.Slice{slice}}
+	n := &NFConfigServer{}
+	if err := n.syncInMemoryConfig(); err != nil {
+		t.Fatal(err)
+	}
+	srv := contractServer(t, n.inMemoryConfig)
+
+	got := fetch[[]nfConfigApi.PolicyControl](t, srv, routePolicyControl)
+	requireSameConfig(t, n.inMemoryConfig.policyControl, got)
+
+	polled := map[string]*nfConfigApi.ChargingData{}
+	for _, p := range got {
+		for _, r := range p.GetPccRules() {
+			chg, _ := r.GetChargingDataOk()
+			polled[r.GetRuleId()] = chg
+		}
+	}
+
+	for _, tc := range []struct {
+		rule            string
+		ratingGroup     int32
+		online, offline *bool
+	}{
+		{rule: "flags-unset", ratingGroup: 10},
+		{rule: "online-false", ratingGroup: 11, online: ptr(false), offline: ptr(true)},
+		{rule: "online-true", ratingGroup: 12, online: ptr(true)},
+	} {
+		t.Run(tc.rule, func(t *testing.T) {
+			chg := polled[tc.rule]
+			if chg == nil {
+				t.Fatal("the PCF polled no charging data for the rule")
+			}
+			if got := chg.GetRatingGroup(); got != tc.ratingGroup {
+				t.Errorf("ratingGroup = %d, want %d", got, tc.ratingGroup)
+			}
+			online, _ := chg.GetOnlineOk()
+			offline, _ := chg.GetOfflineOk()
+			if !reflect.DeepEqual(online, tc.online) || !reflect.DeepEqual(offline, tc.offline) {
+				t.Errorf("online %s, offline %s; want online %s, offline %s",
+					flag(online), flag(offline), flag(tc.online), flag(tc.offline))
+			}
+		})
+	}
+
+	if chg, ok := polled["no-charging"]; !ok || chg != nil {
+		t.Errorf("the rule without charging data was polled with %+v (polled %t)", chg, ok)
+	}
+}
+
+func flag(b *bool) string {
+	if b == nil {
+		return "absent"
+	}
+	return fmt.Sprint(*b)
 }

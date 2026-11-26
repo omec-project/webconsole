@@ -52,4 +52,6 @@ type SliceApplicationFilteringRules struct {
 	TrafficClass *TrafficClassInfo `json:"traffic-class,omitempty"`
 
 	RuleTrigger string `json:"rule-trigger,omitempty"`
+
+	ChargingData *ChargingDataInfo `json:"charging-data,omitempty"`
 }

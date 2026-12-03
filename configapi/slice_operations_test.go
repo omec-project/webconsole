@@ -11,12 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -1166,6 +1168,187 @@ func TestNetworkSlicePostHandler_BitrateValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func ptr[T any](v T) *T {
+	return &v
+}
+
+func ruleWithChargingData(chg *configmodels.ChargingDataInfo) configmodels.SliceApplicationFilteringRules {
+	rule := filteringRuleWithRates(bitrateUnitMbps, 10, 10, 0, 0)
+	rule.ChargingData = chg
+	return rule
+}
+
+// storedSliceRule is the first rule of the slice document the handler wrote, as stored.
+func storedSliceRule(t *testing.T, mock *NetworkSliceMockDBClient) map[string]any {
+	t.Helper()
+	for _, post := range mock.postData {
+		if post[collKey] != sliceDataColl {
+			continue
+		}
+		rules, ok := post[dataKey].(map[string]any)["application-filtering-rules"].([]any)
+		if !ok || len(rules) == 0 {
+			t.Fatalf("the stored slice has no rules: %v", post[dataKey])
+		}
+		return rules[0].(map[string]any)
+	}
+	t.Fatal("no slice was stored")
+	return nil
+}
+
+// A rule's charging data reaches the PCF as the charging data of its PCC rule, which must carry a
+// rating group and must not set online and offline to the same value (TS 29.512 Table 5.6.2.11-1,
+// NOTE 1). A slice with charging data that cannot be served as configured is refused, and nothing
+// is stored.
+func TestNetworkSlicePostHandler_ChargingDataValidation(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.Default()
+	AddConfigV1Service(router)
+
+	testCases := []struct {
+		name          string
+		chg           *configmodels.ChargingDataInfo
+		expectedError string
+	}{
+		{
+			name:          "online set and no rating group",
+			chg:           &configmodels.ChargingDataInfo{Online: ptr(true)},
+			expectedError: "invalid charging-data rating-group 0",
+		},
+		{
+			name:          "negative rating group",
+			chg:           &configmodels.ChargingDataInfo{RatingGroup: -1},
+			expectedError: "invalid charging-data rating-group -1",
+		},
+		{
+			name:          "online and offline both true",
+			chg:           &configmodels.ChargingDataInfo{RatingGroup: 10, Online: ptr(true), Offline: ptr(true)},
+			expectedError: "online and offline are both true",
+		},
+		{
+			name:          "online and offline both false",
+			chg:           &configmodels.ChargingDataInfo{RatingGroup: 10, Online: ptr(false), Offline: ptr(false)},
+			expectedError: "online and offline are both false",
+		},
+		{
+			name:          "negative service identifier",
+			chg:           &configmodels.ChargingDataInfo{RatingGroup: 10, ServiceId: -1},
+			expectedError: "invalid charging-data service-id -1",
+		},
+		{
+			name:          "unknown metering method",
+			chg:           &configmodels.ChargingDataInfo{RatingGroup: 10, MeteringMethod: "BYTES"},
+			expectedError: `invalid charging-data metering-method \"BYTES\"`, // quoted in a JSON body
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			originalDBClient := dbadapter.CommonDBClient
+			defer func() { dbadapter.CommonDBClient = originalDBClient }()
+			mock := &NetworkSliceMockDBClient{}
+			dbadapter.CommonDBClient = mock
+
+			w := postSliceWithRule(t, router, ruleWithChargingData(tc.chg))
+
+			if w.Code != http.StatusBadRequest {
+				t.Errorf("expected `%v`, got `%v`", http.StatusBadRequest, w.Code)
+			}
+			if !strings.Contains(w.Body.String(), tc.expectedError) {
+				t.Errorf("expected body to contain error about `%v`, got `%v`", tc.expectedError, w.Body.String())
+			}
+			if len(mock.postData) != 0 || len(mock.putData) != 0 {
+				t.Errorf("a refused slice wrote to the database: posts %v, puts %v", mock.postData, mock.putData)
+			}
+		})
+	}
+}
+
+// storedRatingGroupKey is the rating group's key in a stored rule's charging data.
+const storedRatingGroupKey = "rating-group"
+
+// Charging data that can be served is stored as posted, and a flag left unset is stored unset,
+// not false: stored as false, neither flag set would become both false, which NOTE 1 forbids.
+func TestNetworkSlicePostHandler_StoresChargingDataAsPosted(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.Default()
+	AddConfigV1Service(router)
+
+	testCases := []struct {
+		name       string
+		chg        configmodels.ChargingDataInfo
+		storedKeys []string
+	}{
+		{
+			name:       "rating group alone",
+			chg:        configmodels.ChargingDataInfo{RatingGroup: 10},
+			storedKeys: []string{storedRatingGroupKey},
+		},
+		{
+			name:       "online alone",
+			chg:        configmodels.ChargingDataInfo{RatingGroup: 10, Online: ptr(true)},
+			storedKeys: []string{"online", storedRatingGroupKey},
+		},
+		{
+			name: "every attribute",
+			chg: configmodels.ChargingDataInfo{
+				RatingGroup: 10, ServiceId: 7, Online: ptr(false), Offline: ptr(true), MeteringMethod: "VOLUME",
+			},
+			storedKeys: []string{"metering-method", "offline", "online", storedRatingGroupKey, "service-id"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			originalDBClient := dbadapter.CommonDBClient
+			defer func() { dbadapter.CommonDBClient = originalDBClient }()
+			mock := &NetworkSliceMockDBClient{}
+			dbadapter.CommonDBClient = mock
+
+			w := postSliceWithRule(t, router, ruleWithChargingData(&tc.chg))
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected `%v`, got `%v`: %s", http.StatusOK, w.Code, w.Body.String())
+			}
+
+			stored, ok := storedSliceRule(t, mock)["charging-data"].(map[string]any)
+			if !ok {
+				t.Fatal("the stored rule has no charging data")
+			}
+			if keys := slices.Sorted(maps.Keys(stored)); !slices.Equal(keys, tc.storedKeys) {
+				t.Errorf("stored charging data %v has keys %v, want %v", stored, keys, tc.storedKeys)
+			}
+			var got configmodels.ChargingDataInfo
+			raw, err := json.Marshal(stored)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(raw, &got); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, tc.chg) {
+				t.Errorf("stored charging data %+v, posted %+v", got, tc.chg)
+			}
+		})
+	}
+}
+
+func postSliceWithRule(t *testing.T, router *gin.Engine, rule configmodels.SliceApplicationFilteringRules) *httptest.ResponseRecorder {
+	t.Helper()
+	slice := networkSlice(testSliceName)
+	slice.ApplicationFilteringRules = []configmodels.SliceApplicationFilteringRules{rule}
+	jsonBody, err := json.Marshal(slice)
+	if err != nil {
+		t.Fatalf("failed to marshal network slice %v", err)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "/config/v1/network-slice/"+testSliceName, bytes.NewReader(jsonBody))
+	if err != nil {
+		t.Fatalf("failed to create request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	return w
 }
 
 func filteringRuleWithPorts(protocol, start, end int32) configmodels.SliceApplicationFilteringRules {

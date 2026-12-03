@@ -4,8 +4,11 @@
 package nfconfig
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/omec-project/openapi/v2/nfConfigApi"
@@ -332,5 +335,75 @@ func TestBuildPccQosCarriesAOneDirectionalGuarantee(t *testing.T) {
 	}
 	if qos.HasGbrDl() {
 		t.Error("an unset downlink guarantee must stay unset")
+	}
+}
+
+func ruleWithChargingData(name string, chg *configmodels.ChargingDataInfo) configmodels.SliceApplicationFilteringRules {
+	rule := validSliceApplicationFilteringRule
+	rule.RuleName = name
+	rule.ChargingData = chg
+	return rule
+}
+
+// A rule's charging data is served as the charging data of its PCC rule.
+func TestAPccRuleCarriesTheChargingDataOfItsRule(t *testing.T) {
+	rules := buildSlicePccRules(makePolicyControlNetworkSlice("001", "01", "1", testSd, nil,
+		[]configmodels.SliceApplicationFilteringRules{ruleWithChargingData(testRuleName, &configmodels.ChargingDataInfo{
+			RatingGroup: 10, ServiceId: 7, Online: ptr(true), Offline: ptr(false), MeteringMethod: "DURATION_VOLUME",
+		})}))
+
+	if len(rules) != 1 {
+		t.Fatalf("%d PCC rules, want 1", len(rules))
+	}
+	chg, ok := rules[0].GetChargingDataOk()
+	if !ok {
+		t.Fatal("the PCC rule carries no charging data")
+	}
+	if got := chg.GetRatingGroup(); got != 10 {
+		t.Errorf("ratingGroup = %d, want 10", got)
+	}
+	if got := chg.GetServiceId(); got != 7 {
+		t.Errorf("serviceId = %d, want 7", got)
+	}
+	if online, ok := chg.GetOnlineOk(); !ok || !*online {
+		t.Errorf("online = %v (set %t), want true", online, ok)
+	}
+	if offline, ok := chg.GetOfflineOk(); !ok || *offline {
+		t.Errorf("offline = %v (set %t), want false", offline, ok)
+	}
+	if got := chg.GetMeteringMethod(); got != nfConfigApi.METERINGMETHOD_DURATION_VOLUME {
+		t.Errorf("meteringMethod = %q, want %q", got, nfConfigApi.METERINGMETHOD_DURATION_VOLUME)
+	}
+}
+
+// A rule without charging data is served without it, not with an empty one.
+func TestAPccRuleWithoutChargingDataCarriesNone(t *testing.T) {
+	rules := buildSlicePccRules(makePolicyControlNetworkSlice("001", "01", "1", testSd, nil,
+		[]configmodels.SliceApplicationFilteringRules{validSliceApplicationFilteringRule}))
+
+	if rules[0].HasChargingData() {
+		t.Errorf("a rule without charging data is served with %+v", rules[0].GetChargingData())
+	}
+}
+
+// An attribute the operator left unset is served absent: online and offline served as false would
+// be both false, which TS 29.512 Table 5.6.2.11-1 NOTE 1 forbids, and a flag or metering method
+// served would be one nobody chose.
+func TestUnsetChargingAttributesAreServedAbsent(t *testing.T) {
+	rules := buildSlicePccRules(makePolicyControlNetworkSlice("001", "01", "1", testSd, nil,
+		[]configmodels.SliceApplicationFilteringRules{ruleWithChargingData(testRuleName, &configmodels.ChargingDataInfo{RatingGroup: 10})}))
+
+	raw, err := json.Marshal(rules[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var served struct {
+		ChargingData map[string]any `json:"chargingData"`
+	}
+	if err := json.Unmarshal(raw, &served); err != nil {
+		t.Fatal(err)
+	}
+	if keys := slices.Sorted(maps.Keys(served.ChargingData)); !slices.Equal(keys, []string{"ratingGroup"}) {
+		t.Errorf("served charging data %s has %v, want ratingGroup alone", raw, keys)
 	}
 }

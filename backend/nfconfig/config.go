@@ -400,6 +400,9 @@ func buildSlicePccRules(slice configmodels.Slice) []nfConfigApi.PccRule {
 		precedence := ruleConfig.Priority
 
 		pccRule := nfConfigApi.NewPccRule(ruleId, flows, qos, precedence)
+		if ruleConfig.ChargingData != nil {
+			pccRule.SetChargingData(buildChargingData(*ruleConfig.ChargingData))
+		}
 		pccRules = append(pccRules, *pccRule)
 	}
 
@@ -414,6 +417,28 @@ func buildSlicePccRules(slice configmodels.Slice) []nfConfigApi.PccRule {
 		return pccRules[i].RuleId < pccRules[j].RuleId
 	})
 	return pccRules
+}
+
+// buildChargingData serves what the operator set and nothing else: an online or offline flag left
+// unset is served absent, not false. Served as false, a rule with neither flag set would carry
+// online and offline both false, which TS 29.512 Table 5.6.2.11-1 NOTE 1 forbids, while the
+// absence of both leaves the PDU session's default charging method in force.
+func buildChargingData(chg configmodels.ChargingDataInfo) nfConfigApi.ChargingData {
+	chargingData := nfConfigApi.NewChargingData()
+	chargingData.SetRatingGroup(chg.RatingGroup)
+	if chg.ServiceId != 0 {
+		chargingData.SetServiceId(chg.ServiceId)
+	}
+	if chg.Online != nil {
+		chargingData.SetOnline(*chg.Online)
+	}
+	if chg.Offline != nil {
+		chargingData.SetOffline(*chg.Offline)
+	}
+	if chg.MeteringMethod != "" {
+		chargingData.SetMeteringMethod(nfConfigApi.MeteringMethod(chg.MeteringMethod))
+	}
+	return *chargingData
 }
 
 func buildPccFlows(ruleConfig configmodels.SliceApplicationFilteringRules) []nfConfigApi.PccFlow {

@@ -19,6 +19,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/openapi/v2/models"
+	"github.com/omec-project/openapi/v2/nfConfigApi"
 	"github.com/omec-project/webconsole/backend/factory"
 	"github.com/omec-project/webconsole/backend/logger"
 	"github.com/omec-project/webconsole/configmodels"
@@ -202,7 +203,34 @@ func validateRuleValues(rule configmodels.SliceApplicationFilteringRules, sliceN
 	if err := validateRulePorts(rule, sliceName); err != nil {
 		return err
 	}
+	if err := validateRuleChargingData(rule, sliceName); err != nil {
+		return err
+	}
 	return validateRuleEndpoint(rule, sliceName)
+}
+
+// A rule's charging data is served to the PCF as the charging data of its PCC rule, which carries
+// a rating group from the start and never online and offline with the same value (TS 29.512
+// Table 5.6.2.11-1, NOTE 1). A rating group of 0 is refused too: the field is omitted when 0, so a
+// posted 0 cannot be told from one left out.
+func validateRuleChargingData(rule configmodels.SliceApplicationFilteringRules, sliceName string) error {
+	chg := rule.ChargingData
+	if chg == nil {
+		return nil
+	}
+	if chg.RatingGroup <= 0 {
+		return fmt.Errorf("invalid charging-data rating-group %d for rule %s in Network Slice %s: a positive rating group is required", chg.RatingGroup, rule.RuleName, sliceName)
+	}
+	if chg.ServiceId < 0 {
+		return fmt.Errorf("invalid charging-data service-id %d for rule %s in Network Slice %s", chg.ServiceId, rule.RuleName, sliceName)
+	}
+	if chg.Online != nil && chg.Offline != nil && *chg.Online == *chg.Offline {
+		return fmt.Errorf("invalid charging-data for rule %s in Network Slice %s: online and offline are both %t", rule.RuleName, sliceName, *chg.Online)
+	}
+	if chg.MeteringMethod != "" && !nfConfigApi.MeteringMethod(chg.MeteringMethod).IsValid() {
+		return fmt.Errorf("invalid charging-data metering-method %q for rule %s in Network Slice %s: valid values are %v", chg.MeteringMethod, rule.RuleName, sliceName, nfConfigApi.AllowedMeteringMethodEnumValues)
+	}
+	return nil
 }
 
 // A rate that isValidBitrate rejects is one that cannot be served as configured, so the slice is

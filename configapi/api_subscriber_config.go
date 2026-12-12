@@ -451,7 +451,6 @@ func PostSubscriberByID(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{errorKey: "Invalid request body: failed to parse JSON.", requestIDKey: requestID})
 		return
 	}
-	logger.WebUILog.Infof("%+v", subsOverrideData)
 
 	ueId := c.Param(ueIdKey)
 	if ueId == "" {
@@ -460,7 +459,6 @@ func PostSubscriberByID(c *gin.Context) {
 	}
 
 	logger.WebUILog.Infoln("Received Post Subscriber Data from Roc/Simapp:", ueId)
-	logger.WebUILog.Debugf("Override Data: %+v", subsOverrideData)
 
 	// Serializes the existence check and credential writes below against concurrent
 	// POST/PUT/DELETE for the same IMSI so two requests can never interleave and publish
@@ -496,7 +494,7 @@ func PostSubscriberByID(c *gin.Context) {
 		logger.WebUILog.Warnf("amData for %s exists without a matching authentication subscription; treating as orphaned and proceeding with creation", ueId)
 	}
 	if subsOverrideData.OPc == "" || subsOverrideData.Key == "" || subsOverrideData.SequenceNumber == "" {
-		c.JSON(http.StatusBadRequest, gin.H{errorKey: "Missing required authentication data: OPc and Key must be provided", requestIDKey: requestID})
+		c.JSON(http.StatusBadRequest, gin.H{errorKey: "Missing required authentication data: OPc, Key and Sequence number must be provided", requestIDKey: requestID})
 		return
 	}
 
@@ -508,9 +506,6 @@ func PostSubscriberByID(c *gin.Context) {
 	authSubsData.SetEncOpcKey(subsOverrideData.OPc)
 	authSubsData.SetEncPermanentKey(subsOverrideData.Key)
 	authSubsData.SetSequenceNumber(*sqn)
-
-	logger.WebUILog.Infof("%+v", authSubsData)
-	logger.WebUILog.Infof("Using OPc: %s, Key: %s, SeqNo: %s", subsOverrideData.OPc, subsOverrideData.Key, subsOverrideData.SequenceNumber)
 
 	err = subscriberAuthenticationDataCreate(ueId, authSubsData)
 	if err != nil {
@@ -596,12 +591,6 @@ func PutSubscriberByID(c *gin.Context) {
 	}
 	logger.WebUILog.Infof("Subscriber %s updated successfully", ueId)
 	c.JSON(http.StatusNoContent, gin.H{})
-}
-
-// Patch subscriber by IMSI(ueId) and PlmnID(servingPlmnId)
-func PatchSubscriberByID(c *gin.Context) {
-	setCorsHeader(c)
-	logger.WebUILog.Infoln("Patch One Subscriber Data")
 }
 
 // DeleteSubscriberByID godoc

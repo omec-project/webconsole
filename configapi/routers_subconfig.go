@@ -66,13 +66,6 @@ var apiRoutes = Routes{
 	},
 
 	{
-		"PatchSubscriberByID",
-		http.MethodPatch,
-		subscriberByIDPath,
-		PatchSubscriberByID,
-	},
-
-	{
 		"Registered UE Context",
 		http.MethodGet,
 		"/registered-ue-context",

@@ -54,7 +54,7 @@ func subscriberAuthenticationDataGet(imsi string) (authSubData *models.Authentic
 	}
 	err = json.Unmarshal(configmodels.MapToByte(authSubDataInterface), &authSubData)
 	if err != nil {
-		logger.DbLog.Errorf("could not unmarshall subscriber %+v", authSubDataInterface)
+		logger.DbLog.Errorf("could not unmarshal authentication subscription for %s: %+v", imsi, err)
 		return
 	}
 	return authSubData
@@ -74,7 +74,6 @@ func subscriberAuthenticationDataCreate(imsi string, authSubData *models.Authent
 	defer rwLock.RUnlock()
 
 	filter := bson.M{ueIdKey: imsi}
-	logger.WebUILog.Infof("%+v", authSubData)
 	// Captured before the upsert below so a failed amData write can restore this exact prior
 	// document instead of deleting it outright: the upsert below can land on a credential this
 	// call did not create (e.g. one retained by device-group/slice cleanup removing amData but

@@ -227,11 +227,10 @@ func redactURL(rawURL string) string {
 		}
 		return rawURL
 	}
-	before, after, ok := strings.CutLast(rest, "@")
+	userInfo, hosts, ok := strings.CutLast(rest, "@")
 	if !ok {
 		return rawURL
 	}
-	userInfo := before
 	if strings.ContainsAny(userInfo, "/?") {
 		return urlNotLogged
 	}
@@ -239,7 +238,7 @@ func redactURL(rawURL string) string {
 	if !hasPassword {
 		return rawURL
 	}
-	return scheme + "://" + user + ":xxxxx@" + after
+	return scheme + "://" + user + ":xxxxx@" + hosts
 }
 
 func InitMongoDB() error {

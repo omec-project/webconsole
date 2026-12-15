@@ -105,10 +105,8 @@ func GenerateJWT(username string, role int, jwtSecret []byte) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwtWebconsoleClaims{
 		Username: username,
 		Role:     role,
-		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: &jwt.NumericDate{
-				Time: time.Now().Add(tokenExpirationDuration),
-			},
+		ExpiresAt: &jwt.NumericDate{
+			Time: time.Now().Add(tokenExpirationDuration),
 		},
 	})
 	tokenString, err := token.SignedString(jwtSecret)

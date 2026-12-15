@@ -17,11 +17,11 @@ package configmodels
 type Slice struct {
 	SliceName string `json:"slice-name,omitempty"`
 
-	SliceId SliceSliceId `json:"slice-id,omitempty"`
+	SliceId SliceSliceId `json:"slice-id"`
 
 	SiteDeviceGroup []string `json:"site-device-group"`
 
-	SiteInfo SliceSiteInfo `json:"site-info,omitempty"`
+	SiteInfo SliceSiteInfo `json:"site-info"`
 
 	ApplicationFilteringRules []SliceApplicationFilteringRules `json:"application-filtering-rules,omitempty"`
 }

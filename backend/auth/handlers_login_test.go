@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -305,5 +306,30 @@ func TestLogin_SuccessCases(t *testing.T) {
 				t.Errorf("invalid JWT token or JWT claims are not readable")
 			}
 		})
+	}
+}
+
+func TestGenerateJWT_ExpiresOneHourAfterIssue(t *testing.T) {
+	secret := []byte("test-secret")
+	before := time.Now().Truncate(time.Second)
+	tokenString, err := GenerateJWT(testUserJohndoe, 1, secret)
+	if err != nil {
+		t.Fatalf("GenerateJWT failed: %v", err)
+	}
+	after := time.Now()
+
+	claims := &jwtWebconsoleClaims{}
+	if _, err = jwt.ParseWithClaims(tokenString, claims, func(*jwt.Token) (any, error) { return secret, nil }); err != nil {
+		t.Fatalf("error parsing JWT: %v", err)
+	}
+	exp, err := claims.GetExpirationTime()
+	if err != nil || exp == nil {
+		t.Fatalf("expected an exp claim, got %v (err %v)", exp, err)
+	}
+	if exp.Before(before.Add(time.Hour)) || exp.After(after.Add(time.Hour)) {
+		t.Errorf("expected exp between %v and %v, got %v", before.Add(time.Hour), after.Add(time.Hour), exp.Time)
+	}
+	if claims.Username != testUserJohndoe || claims.Role != 1 {
+		t.Errorf("expected username %q role 1, got %q role %d", testUserJohndoe, claims.Username, claims.Role)
 	}
 }

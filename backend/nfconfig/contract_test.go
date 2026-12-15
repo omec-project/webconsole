@@ -296,8 +296,8 @@ func TestRoutesRequireTheAcceptHeaderThePollersSend(t *testing.T) {
 func TestThePCFPollsChargingDataAsStored(t *testing.T) {
 	slice := makePolicyControlNetworkSlice("001", "01", "1", contractSdA, nil, []configmodels.SliceApplicationFilteringRules{
 		ruleWithChargingData("flags-unset", &configmodels.ChargingDataInfo{RatingGroup: 10}),
-		ruleWithChargingData("online-false", &configmodels.ChargingDataInfo{RatingGroup: 11, Online: ptr(false), Offline: ptr(true)}),
-		ruleWithChargingData("online-true", &configmodels.ChargingDataInfo{RatingGroup: 12, Online: ptr(true)}),
+		ruleWithChargingData("online-false", &configmodels.ChargingDataInfo{RatingGroup: 11, Online: new(false), Offline: new(true)}),
+		ruleWithChargingData("online-true", &configmodels.ChargingDataInfo{RatingGroup: 12, Online: new(true)}),
 		ruleWithChargingData("no-charging", nil),
 	})
 	originalDBClient := dbadapter.CommonDBClient
@@ -326,8 +326,8 @@ func TestThePCFPollsChargingDataAsStored(t *testing.T) {
 		online, offline *bool
 	}{
 		{rule: "flags-unset", ratingGroup: 10},
-		{rule: "online-false", ratingGroup: 11, online: ptr(false), offline: ptr(true)},
-		{rule: "online-true", ratingGroup: 12, online: ptr(true)},
+		{rule: "online-false", ratingGroup: 11, online: new(false), offline: new(true)},
+		{rule: "online-true", ratingGroup: 12, online: new(true)},
 	} {
 		t.Run(tc.rule, func(t *testing.T) {
 			chg := polled[tc.rule]

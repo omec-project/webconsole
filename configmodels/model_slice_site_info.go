@@ -19,7 +19,7 @@ type SliceSiteInfo struct {
 	// Unique name per Site.
 	SiteName string `json:"site-name,omitempty"`
 
-	Plmn SliceSiteInfoPlmn `json:"plmn,omitempty"`
+	Plmn SliceSiteInfoPlmn `json:"plmn"`
 
 	GNodeBs []SliceSiteInfoGNodeBs `json:"gNodeBs"`
 

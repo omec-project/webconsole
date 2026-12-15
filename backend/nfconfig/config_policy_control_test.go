@@ -143,8 +143,8 @@ func TestSyncPolicyControl(t *testing.T) {
 							},
 							Qos: nfConfigApi.PccQos{
 								FiveQi:  testRuleQci,
-								MaxBrUl: nfConfigApi.PtrString(testMaxBrUl1),
-								MaxBrDl: nfConfigApi.PtrString(testMaxBrDl1),
+								MaxBrUl: new(testMaxBrUl1),
+								MaxBrDl: new(testMaxBrDl1),
 								Arp: nfConfigApi.Arp{
 									PriorityLevel: testRuleArp,
 									PreemptCap:    nfConfigApi.PREEMPTCAP_MAY_PREEMPT,
@@ -187,8 +187,8 @@ func TestSyncPolicyControl(t *testing.T) {
 							},
 							Qos: nfConfigApi.PccQos{
 								FiveQi:  9,
-								MaxBrUl: nfConfigApi.PtrString(testMaxBrUl2),
-								MaxBrDl: nfConfigApi.PtrString(testMaxBrDl2),
+								MaxBrUl: new(testMaxBrUl2),
+								MaxBrDl: new(testMaxBrDl2),
 								Arp: nfConfigApi.Arp{
 									PriorityLevel: 1,
 									PreemptCap:    nfConfigApi.PREEMPTCAP_MAY_PREEMPT,
@@ -208,8 +208,8 @@ func TestSyncPolicyControl(t *testing.T) {
 							},
 							Qos: nfConfigApi.PccQos{
 								FiveQi:  testRuleQci,
-								MaxBrUl: nfConfigApi.PtrString(testMaxBrUl1),
-								MaxBrDl: nfConfigApi.PtrString(testMaxBrDl1),
+								MaxBrUl: new(testMaxBrUl1),
+								MaxBrDl: new(testMaxBrDl1),
 								Arp: nfConfigApi.Arp{
 									PriorityLevel: testRuleArp,
 									PreemptCap:    nfConfigApi.PREEMPTCAP_MAY_PREEMPT,
@@ -349,7 +349,7 @@ func ruleWithChargingData(name string, chg *configmodels.ChargingDataInfo) confi
 func TestAPccRuleCarriesTheChargingDataOfItsRule(t *testing.T) {
 	rules := buildSlicePccRules(makePolicyControlNetworkSlice("001", "01", "1", testSd, nil,
 		[]configmodels.SliceApplicationFilteringRules{ruleWithChargingData(testRuleName, &configmodels.ChargingDataInfo{
-			RatingGroup: 10, ServiceId: 7, Online: ptr(true), Offline: ptr(false), MeteringMethod: "DURATION_VOLUME",
+			RatingGroup: 10, ServiceId: 7, Online: new(true), Offline: new(false), MeteringMethod: "DURATION_VOLUME",
 		})}))
 
 	if len(rules) != 1 {

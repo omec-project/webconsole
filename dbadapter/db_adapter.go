@@ -227,11 +227,10 @@ func redactURL(rawURL string) string {
 		}
 		return rawURL
 	}
-	at := strings.LastIndex(rest, "@")
-	if at < 0 {
+	userInfo, hosts, ok := strings.CutLast(rest, "@")
+	if !ok {
 		return rawURL
 	}
-	userInfo := rest[:at]
 	if strings.ContainsAny(userInfo, "/?") {
 		return urlNotLogged
 	}
@@ -239,7 +238,7 @@ func redactURL(rawURL string) string {
 	if !hasPassword {
 		return rawURL
 	}
-	return scheme + "://" + user + ":xxxxx@" + rest[at+1:]
+	return scheme + "://" + user + ":xxxxx@" + hosts
 }
 
 func InitMongoDB() error {
@@ -380,15 +379,13 @@ func isRetryableIndexError(err error) bool {
 		return false
 	}
 
-	var commandErr mongo.CommandError
-	if errors.As(err, &commandErr) {
+	if commandErr, ok := errors.AsType[mongo.CommandError](err); ok {
 		if commandErr.HasErrorLabel("RetryableWriteError") || commandErr.HasErrorLabel("TransientTransactionError") {
 			return true
 		}
 	}
 
-	var writeException mongo.WriteException
-	if errors.As(err, &writeException) {
+	if writeException, ok := errors.AsType[mongo.WriteException](err); ok {
 		if writeException.HasErrorLabel("RetryableWriteError") || writeException.HasErrorLabel("TransientTransactionError") {
 			return true
 		}
@@ -402,8 +399,7 @@ func isRetryableIndexError(err error) bool {
 		}
 	}
 
-	var serverErr mongo.ServerError
-	if errors.As(err, &serverErr) {
+	if serverErr, ok := errors.AsType[mongo.ServerError](err); ok {
 		if serverErr.HasErrorLabel("RetryableWriteError") || serverErr.HasErrorLabel("TransientTransactionError") {
 			return true
 		}

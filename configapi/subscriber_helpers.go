@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"net/http"
 	"sync"
 
@@ -234,12 +235,8 @@ func subscriberAuthenticationDataUpdate(imsi string, authSubData *models.Authent
 // write touched, so a change to ANY field -- not only the ones overlay carries -- is detected.
 func mergeBsonFields(base map[string]any, overlay bson.M) bson.M {
 	merged := bson.M{}
-	for k, v := range base {
-		merged[k] = v
-	}
-	for k, v := range overlay {
-		merged[k] = v
-	}
+	maps.Copy(merged, base)
+	maps.Copy(merged, overlay)
 	return merged
 }
 

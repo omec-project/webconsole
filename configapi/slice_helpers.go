@@ -98,7 +98,7 @@ func networkSlicePostHelper(c *gin.Context, sliceName string) (int, error) {
 func parseAndValidateSliceRequest(c *gin.Context, sliceName string) (configmodels.Slice, int, error) {
 	var request configmodels.Slice
 
-	ct := strings.Split(c.GetHeader("Content-Type"), ";")[0]
+	ct, _, _ := strings.Cut(c.GetHeader("Content-Type"), ";")
 	if ct != jsonContentType {
 		return request, http.StatusBadRequest, fmt.Errorf("unsupported content-type: %s", ct)
 	}

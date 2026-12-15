@@ -79,11 +79,7 @@ func prepareMultipleSlices(params []networkSliceParams) []configmodels.Slice {
 	return slices
 }
 
-func ptr[T any](v T) *T {
-	return &v
-}
-
-var sharedSd = ptr("010203")
+var sharedSd = new("010203")
 
 func TestSyncSessionManagement(t *testing.T) {
 	tests := []struct {
@@ -240,7 +236,7 @@ func TestSyncSessionManagement(t *testing.T) {
 					},
 					Upf: &nfConfigApi.Upf{
 						Hostname: upfHostnameLocal,
-						Port:     ptr(int32(8805)),
+						Port:     new(int32(8805)),
 					},
 					GnbNames: []string{gnbNameGnb1},
 				},
@@ -416,7 +412,7 @@ func TestSyncSessionManagement(t *testing.T) {
 					},
 					Upf: &nfConfigApi.Upf{
 						Hostname: upfHostnameLocal,
-						Port:     ptr(int32(2152)),
+						Port:     new(int32(2152)),
 					},
 				},
 			},
@@ -479,7 +475,7 @@ func TestSyncSessionManagement(t *testing.T) {
 					},
 					Upf: &nfConfigApi.Upf{
 						Hostname: upfHostnameCom,
-						Port:     ptr(int32(5677)),
+						Port:     new(int32(5677)),
 					},
 					GnbNames: []string{gnbNameGnb1},
 				},
@@ -513,7 +509,7 @@ func TestSyncSessionManagement(t *testing.T) {
 					},
 					Upf: &nfConfigApi.Upf{
 						Hostname: upfHostnameCom,
-						Port:     ptr(int32(1234)),
+						Port:     new(int32(1234)),
 					},
 					GnbNames: []string{gnbNameGnb1},
 				},

@@ -142,7 +142,7 @@ func decode(source any, format string) ([]models.NFProfile, error) {
 		t reflect.Type,
 		data any,
 	) (any, error) {
-		if t == reflect.TypeOf(time.Time{}) && f == reflect.TypeOf("") {
+		if t == reflect.TypeFor[time.Time]() && f == reflect.TypeFor[string]() {
 			return time.Parse(format, data.(string))
 		}
 		return data, nil

@@ -1170,10 +1170,6 @@ func TestNetworkSlicePostHandler_BitrateValidation(t *testing.T) {
 	}
 }
 
-func ptr[T any](v T) *T {
-	return &v
-}
-
 func ruleWithChargingData(chg *configmodels.ChargingDataInfo) configmodels.SliceApplicationFilteringRules {
 	rule := filteringRuleWithRates(bitrateUnitMbps, 10, 10, 0, 0)
 	rule.ChargingData = chg
@@ -1213,7 +1209,7 @@ func TestNetworkSlicePostHandler_ChargingDataValidation(t *testing.T) {
 	}{
 		{
 			name:          "online set and no rating group",
-			chg:           &configmodels.ChargingDataInfo{Online: ptr(true)},
+			chg:           &configmodels.ChargingDataInfo{Online: new(true)},
 			expectedError: "invalid charging-data rating-group 0",
 		},
 		{
@@ -1223,12 +1219,12 @@ func TestNetworkSlicePostHandler_ChargingDataValidation(t *testing.T) {
 		},
 		{
 			name:          "online and offline both true",
-			chg:           &configmodels.ChargingDataInfo{RatingGroup: 10, Online: ptr(true), Offline: ptr(true)},
+			chg:           &configmodels.ChargingDataInfo{RatingGroup: 10, Online: new(true), Offline: new(true)},
 			expectedError: "online and offline are both true",
 		},
 		{
 			name:          "online and offline both false",
-			chg:           &configmodels.ChargingDataInfo{RatingGroup: 10, Online: ptr(false), Offline: ptr(false)},
+			chg:           &configmodels.ChargingDataInfo{RatingGroup: 10, Online: new(false), Offline: new(false)},
 			expectedError: "online and offline are both false",
 		},
 		{
@@ -1287,13 +1283,13 @@ func TestNetworkSlicePostHandler_StoresChargingDataAsPosted(t *testing.T) {
 		},
 		{
 			name:       "online alone",
-			chg:        configmodels.ChargingDataInfo{RatingGroup: 10, Online: ptr(true)},
+			chg:        configmodels.ChargingDataInfo{RatingGroup: 10, Online: new(true)},
 			storedKeys: []string{"online", storedRatingGroupKey},
 		},
 		{
 			name: "every attribute",
 			chg: configmodels.ChargingDataInfo{
-				RatingGroup: 10, ServiceId: 7, Online: ptr(false), Offline: ptr(true), MeteringMethod: "VOLUME",
+				RatingGroup: 10, ServiceId: 7, Online: new(false), Offline: new(true), MeteringMethod: "VOLUME",
 			},
 			storedKeys: []string{"metering-method", "offline", "online", storedRatingGroupKey, "service-id"},
 		},

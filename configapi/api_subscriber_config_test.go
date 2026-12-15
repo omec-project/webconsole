@@ -266,9 +266,10 @@ func (m *MockCommonDBClientWithData) RestfulAPIGetMany(coll string, filter bson.
 	}
 	result := make([]map[string]any, len(smDataData))
 	for i, smData := range smDataData {
+		dnnConfigurations, _ := smData.GetDnnConfigurationsOk()
 		result[i] = map[string]any{
-			"SingleNssai":       smData.SingleNssai,
-			"DnnConfigurations": smData.DnnConfigurations,
+			"SingleNssai":       smData.GetSingleNssai(),
+			"DnnConfigurations": dnnConfigurations,
 		}
 	}
 	return result, nil

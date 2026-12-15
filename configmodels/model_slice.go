@@ -17,7 +17,7 @@ package configmodels
 type Slice struct {
 	SliceName string `json:"slice-name,omitempty"`
 
-	SliceId SliceSliceId `json:"slice-id,omitempty"`
+	SliceId SliceSliceId `json:"slice-id"`
 
 	SiteDeviceGroup []string `json:"site-device-group"`
 

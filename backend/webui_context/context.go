@@ -52,7 +52,7 @@ func (context *WEBUIContext) UpdateNfProfiles() {
 		}
 
 		var uri string
-		switch nfProfile.NfType {
+		switch nfProfile.GetNfType() {
 		case models.NFTYPE_AMF:
 			uri = getNfOamUri(nfProfile, models.ServiceName("namf-oam"))
 		case models.NFTYPE_SMF:
@@ -60,8 +60,8 @@ func (context *WEBUIContext) UpdateNfProfiles() {
 		}
 		if uri != "" {
 			context.NFOamInstances = append(context.NFOamInstances, NfOamInstance{
-				NfId:   nfProfile.NfInstanceId,
-				NfType: nfProfile.NfType,
+				NfId:   nfProfile.GetNfInstanceId(),
+				NfType: nfProfile.GetNfType(),
 				Uri:    uri,
 			})
 		}
@@ -70,7 +70,7 @@ func (context *WEBUIContext) UpdateNfProfiles() {
 
 func (context *WEBUIContext) NfProfileAlreadyExists(nfProfile models.NFProfile) bool {
 	for _, instance := range context.NFOamInstances {
-		if instance.NfId == nfProfile.NfInstanceId {
+		if instance.NfId == nfProfile.GetNfInstanceId() {
 			return true
 		}
 	}
@@ -79,19 +79,19 @@ func (context *WEBUIContext) NfProfileAlreadyExists(nfProfile models.NFProfile) 
 
 func getNfOamUri(nfProfile models.NFProfile, serviceName models.ServiceName) (nfOamUri string) {
 	for _, service := range nfProfileServices(nfProfile) {
-		if service.ServiceName == serviceName && service.NfServiceStatus == models.NFSERVICESTATUS_REGISTERED {
+		if service.GetServiceName() == serviceName && service.GetNfServiceStatus() == models.NFSERVICESTATUS_REGISTERED {
 			if nfProfile.GetFqdn() != "" {
 				nfOamUri = nfProfile.GetFqdn()
 			} else if service.GetFqdn() != "" {
 				nfOamUri = service.GetFqdn()
 			} else if service.GetApiPrefix() != "" {
 				nfOamUri = service.GetApiPrefix()
-			} else if len(service.IpEndPoints) > 0 {
-				point := service.IpEndPoints[0]
+			} else if len(service.GetIpEndPoints()) > 0 {
+				point := service.GetIpEndPoints()[0]
 				if point.GetIpv4Address() != "" {
-					nfOamUri = getSbiUri(service.Scheme, point.GetIpv4Address(), point.GetPort())
-				} else if len(nfProfile.Ipv4Addresses) != 0 {
-					nfOamUri = getSbiUri(service.Scheme, nfProfile.Ipv4Addresses[0], point.GetPort())
+					nfOamUri = getSbiUri(service.GetScheme(), point.GetIpv4Address(), point.GetPort())
+				} else if len(nfProfile.GetIpv4Addresses()) != 0 {
+					nfOamUri = getSbiUri(service.GetScheme(), nfProfile.GetIpv4Addresses()[0], point.GetPort())
 				}
 			}
 		}

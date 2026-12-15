@@ -148,8 +148,8 @@ func TestPollersDecodeWhatTheWebconsoleServes(t *testing.T) {
 			t.Fatalf("%d PLMNs, served %d", len(got), len(cfg.plmn))
 		}
 		for i, p := range cfg.plmn {
-			if got[i].Mcc != p.GetMcc() || got[i].Mnc != p.GetMnc() {
-				t.Errorf("PLMN %d = %s/%s, served %s/%s", i, got[i].Mcc, got[i].Mnc, p.GetMcc(), p.GetMnc())
+			if got[i].GetMcc() != p.GetMcc() || got[i].GetMnc() != p.GetMnc() {
+				t.Errorf("PLMN %d = %s/%s, served %s/%s", i, got[i].GetMcc(), got[i].GetMnc(), p.GetMcc(), p.GetMnc())
 			}
 		}
 	})

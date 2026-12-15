@@ -805,7 +805,7 @@ func updatePolicyAndProvisionedData(imsi string, gpsi string, snssai *models.Sns
 
 func updateAmPolicyData(imsi string) error {
 	var amPolicy models.AmPolicyData
-	amPolicy.SubscCats = append(amPolicy.SubscCats, subscCatAether)
+	amPolicy.SetSubscCats(append(amPolicy.GetSubscCats(), subscCatAether))
 	amPolicyDatBsonA := configmodels.ToBsonM(amPolicy)
 	amPolicyDatBsonA[ueIdKey] = "imsi-" + imsi
 	filter := bson.M{ueIdKey: "imsi-" + imsi}
@@ -830,10 +830,11 @@ func updateSmPolicyData(snssai *models.Snssai, dnnMap map[string][]configmodels.
 		}
 	}
 	// smpolicydata
-	smPolicySnssaiData.Snssai = *snssai
-	smPolicySnssaiData.SmPolicyDnnData = dnnData
-	smPolicyData.SmPolicySnssaiData = make(map[string]models.SmPolicySnssaiData)
-	smPolicyData.SmPolicySnssaiData[SnssaiModelsToHex(*snssai)] = smPolicySnssaiData
+	smPolicySnssaiData.SetSnssai(*snssai)
+	smPolicySnssaiData.SetSmPolicyDnnData(*dnnData)
+	smPolicyData.SetSmPolicySnssaiData(map[string]models.SmPolicySnssaiData{
+		SnssaiModelsToHex(*snssai): smPolicySnssaiData,
+	})
 	smPolicyDatBsonA := configmodels.ToBsonM(smPolicyData)
 	smPolicyDatBsonA[ueIdKey] = "imsi-" + imsi
 	filter := bson.M{ueIdKey: "imsi-" + imsi}
@@ -934,10 +935,10 @@ func buildSmProvisionedDataDocument(snssai *models.Snssai, dnnMap map[string][]c
 	}
 
 	singleNssai := map[string]any{
-		"sst": snssai.Sst,
+		"sst": snssai.GetSst(),
 	}
-	if snssai.Sd != nil {
-		singleNssai["sd"] = *snssai.Sd
+	if snssai.HasSd() {
+		singleNssai["sd"] = snssai.GetSd()
 	}
 
 	return map[string]any{
@@ -967,13 +968,13 @@ func updateSmfSelectionProvisionedData(snssai *models.Snssai, mcc, mnc string, d
 
 	// Append in sorted order
 	for _, dnn := range dnns {
-		snssaiInfo.DnnInfos = append(snssaiInfo.DnnInfos, models.DnnInfo{
+		snssaiInfo.SetDnnInfos(append(snssaiInfo.GetDnnInfos(), models.DnnInfo{
 			Dnn: models.AccessAndMobilitySubscriptionDataSubscribedDnnListInner{
 				String: new(dnn),
 			},
-		})
+		}))
 	}
-	(*smfSelData.SubscribedSnssaiInfos)[SnssaiModelsToHex(*snssai)] = snssaiInfo
+	smfSelData.GetSubscribedSnssaiInfos()[SnssaiModelsToHex(*snssai)] = snssaiInfo
 	smfSelecDataBsonA := configmodels.ToBsonM(smfSelData)
 	smfSelecDataBsonA[ueIdKey] = "imsi-" + imsi
 	smfSelecDataBsonA[servingPlmnIdKey] = mcc + mnc
@@ -998,7 +999,7 @@ func updateSmfSelectionProvisionedData(snssai *models.Snssai, mcc, mnc string, d
 }
 
 func SnssaiModelsToHex(snssai models.Snssai) string {
-	sst := fmt.Sprintf("%02x", snssai.Sst)
+	sst := fmt.Sprintf("%02x", snssai.GetSst())
 	return sst + snssai.GetSd()
 }
 

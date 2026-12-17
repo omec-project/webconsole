@@ -31,6 +31,44 @@ func isValidFQDN(fqdn string) bool {
 	return fqdnMatch
 }
 
+// maxDnnEncodedOctets is the longest a DNN Network Identifier may be once encoded as labels, each
+// one a length octet followed by its characters (TS 23.003 clauses 9.1 and 9.1.1).
+const maxDnnEncodedOctets = 63
+
+// dnnLabel is one label of a DNN: ASCII letters, digits and hyphens, beginning and ending with a
+// letter or a digit (TS 23.003 clause 9.1, following RFC 1035 and RFC 1123).
+var dnnLabel = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$`)
+
+// isValidDnn reports whether dnn is a DNN Network Identifier as TS 23.003 clause 9.1.1 defines it
+// (clause 9A applies the APN rules to DNNs): one or more dot-separated labels, at most 63 octets
+// once encoded, not starting with "rac", "lac", "sgsn" or "rnc" and not ending in ".gprs". The case
+// of a letter is not significant (clause 9.1), so neither is it in those two checks. A device
+// group's DNN is the one UEs request and the SMF serves, so a full DNN carrying an Operator
+// Identifier (which ends in ".gprs", clause 9.1.2) is not one.
+func isValidDnn(dnn string) bool {
+	labels := strings.Split(dnn, ".")
+	// Each label is encoded as one length octet followed by its characters, with no dots and no
+	// terminating zero octet (clause 9.1). The text already holds one dot between each pair of
+	// labels, so this is len(dnn)+1: a 62-character DNN is the longest whatever its labels.
+	encodedOctets := 0
+	for _, label := range labels {
+		if !dnnLabel.MatchString(label) {
+			return false
+		}
+		encodedOctets += 1 + len(label)
+	}
+	if encodedOctets > maxDnnEncodedOctets {
+		return false
+	}
+	lower := strings.ToLower(dnn)
+	for _, prefix := range []string{"rac", "lac", "sgsn", "rnc"} {
+		if strings.HasPrefix(lower, prefix) {
+			return false
+		}
+	}
+	return !strings.EqualFold(labels[len(labels)-1], "gprs")
+}
+
 func isValidUpfPort(port string) bool {
 	portNum, err := strconv.Atoi(port)
 	if err != nil {

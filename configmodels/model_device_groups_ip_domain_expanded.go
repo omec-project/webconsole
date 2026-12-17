@@ -16,8 +16,16 @@ package configmodels
 
 // DeviceGroupsIpDomainExpanded - This is APN for device
 type DeviceGroupsIpDomainExpanded struct {
-	Dnn string `json:"dnn,omitempty"`
+	// configapi.isValidDnn enforces the DNN rules below. The validate and maxLength tags only
+	// publish them in the generated Swagger: gin validates the binding tag alone.
 
+	// Data Network Name (DNN Network Identifier, TS 23.003 clause 9.1.1). Dot-separated labels of
+	// ASCII letters, digits and hyphens, each beginning and ending with a letter or digit; at most
+	// 62 characters; must not start with rac, lac, sgsn or rnc, nor end in .gprs. Case is not
+	// significant.
+	Dnn string `json:"dnn,omitempty" validate:"required" maxLength:"62"`
+
+	// UE IP address pool for this DNN, as an IP prefix.
 	UeIpPool string `json:"ue-ip-pool,omitempty"`
 
 	DnsPrimary string `json:"dns-primary,omitempty"`

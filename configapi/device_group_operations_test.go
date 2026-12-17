@@ -708,6 +708,7 @@ func TestDeviceGroupPostRefusesA5QiThatCannotBeTheDefault(t *testing.T) {
 // (whose case is not significant, TS 23.003 clause 9.1) or carry a pool that cannot be served are
 // refused rather than merged or provisioned as given.
 func TestDeviceGroupPostValidatesIpDomains(t *testing.T) {
+	const errInvalidDnn = "invalid dnn"
 	ims := func(pool string) configmodels.DeviceGroupsIpDomainExpanded {
 		ipDomain := deviceGroup(testGroupName).IpDomainsExpanded[0]
 		ipDomain.Dnn = "ims"
@@ -745,6 +746,44 @@ func TestDeviceGroupPostValidatesIpDomains(t *testing.T) {
 			mutate:       func(dg *configmodels.DeviceGroups) { dg.IpDomainsExpanded[0].Dnn = "  " },
 			expectedCode: http.StatusBadRequest,
 			expectedText: "missing dnn",
+		},
+		{
+			name: "the same DNN with a trailing space",
+			mutate: func(dg *configmodels.DeviceGroups) {
+				dg.IpDomainsExpanded = append(dg.IpDomainsExpanded, ims("172.248.0.0/24"))
+				dg.IpDomainsExpanded[1].Dnn = dnnInternet + " "
+			},
+			expectedCode: http.StatusBadRequest,
+			expectedText: errInvalidDnn,
+		},
+		{
+			name:         "a DNN with a space inside",
+			mutate:       func(dg *configmodels.DeviceGroups) { dg.IpDomainsExpanded[0].Dnn = "inter net" },
+			expectedCode: http.StatusBadRequest,
+			expectedText: errInvalidDnn,
+		},
+		{
+			name:         "a DNN with a control character",
+			mutate:       func(dg *configmodels.DeviceGroups) { dg.IpDomainsExpanded[0].Dnn = "internet\x00" },
+			expectedCode: http.StatusBadRequest,
+			expectedText: errInvalidDnn,
+		},
+		{
+			name:         "a DNN with an underscore",
+			mutate:       func(dg *configmodels.DeviceGroups) { dg.IpDomainsExpanded[0].Dnn = "internet_1" },
+			expectedCode: http.StatusBadRequest,
+			expectedText: errInvalidDnn,
+		},
+		{
+			name:         "a DNN ending in .gprs",
+			mutate:       func(dg *configmodels.DeviceGroups) { dg.IpDomainsExpanded[0].Dnn = "internet.mnc001.mcc001.gprs" },
+			expectedCode: http.StatusBadRequest,
+			expectedText: errInvalidDnn,
+		},
+		{
+			name:         "a DNN with several labels",
+			mutate:       func(dg *configmodels.DeviceGroups) { dg.IpDomainsExpanded[0].Dnn = "iot.example-1.com" },
+			expectedCode: http.StatusOK,
 		},
 		{
 			name: "the same DNN twice",

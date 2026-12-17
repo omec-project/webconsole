@@ -290,17 +290,34 @@ func TestSyncPolicyControl(t *testing.T) {
 }
 
 // Device groups of one slice may serve the same DNN, as the earlier one-group-per-DNN layout does
-// for its shared DNNs; the slice still supports that DNN once.
+// for its shared DNNs; the slice still supports that DNN once. DNNs are case-insensitive
+// (TS 29.571 clause 5.3.2), so a DNN spelt differently by two groups is still one DNN, and which
+// spelling is served must not depend on the order of the slice's device groups.
 func TestGetSupportedDnnsListsEachDnnOnce(t *testing.T) {
-	dg1Name, dg1 := makeDeviceGroup(deviceGroupParams{name: "dg-a", dnn: dnnInternet, ueIpPool: "10.1.1.0/24"})
-	dg2Name, dg2 := makeDeviceGroup(deviceGroupParams{name: "dg-b", dnn: dnnInternet, ueIpPool: "10.1.2.0/24"})
-	dg2.IpDomainsExpanded = append(dg2.IpDomainsExpanded, configmodels.DeviceGroupsIpDomainExpanded{Dnn: "ims", UeIpPool: "10.2.0.0/24"})
-	slice := makePolicyControlNetworkSlice("001", "01", "1", testSd, []string{dg1Name, dg2Name}, nil)
+	const dgA, dgB = "dg-a", "dg-b"
+	testCases := []struct {
+		name   string
+		dgBDnn string
+		want   []string
+	}{
+		{name: "same spelling", dgBDnn: dnnInternet, want: []string{contractImsDnn, dnnInternet}},
+		{name: "different case", dgBDnn: "Internet", want: []string{contractImsDnn, "Internet"}},
+	}
 
-	got := getSupportedDnns(slice, map[string]configmodels.DeviceGroups{dg1Name: dg1, dg2Name: dg2})
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, a := makeDeviceGroup(deviceGroupParams{name: dgA, dnn: dnnInternet, ueIpPool: "10.1.1.0/24"})
+			_, b := makeDeviceGroup(deviceGroupParams{name: dgB, dnn: tc.dgBDnn, ueIpPool: "10.1.2.0/24"})
+			b.IpDomainsExpanded = append(b.IpDomainsExpanded, configmodels.DeviceGroupsIpDomainExpanded{Dnn: contractImsDnn, UeIpPool: "10.2.0.0/24"})
+			deviceGroups := map[string]configmodels.DeviceGroups{dgA: a, dgB: b}
 
-	if want := []string{"ims", dnnInternet}; !slices.Equal(got, want) {
-		t.Errorf("getSupportedDnns() = %v, want %v", got, want)
+			for _, order := range [][]string{{dgA, dgB}, {dgB, dgA}} {
+				slice := makePolicyControlNetworkSlice("001", "01", "1", testSd, order, nil)
+				if got := getSupportedDnns(slice, deviceGroups); !slices.Equal(got, tc.want) {
+					t.Errorf("getSupportedDnns() with device groups %v = %v, want %v", order, got, tc.want)
+				}
+			}
+		})
 	}
 }
 

@@ -6,9 +6,11 @@
 package nfconfig
 
 import (
+	"cmp"
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/omec-project/openapi/v2/nfConfigApi"
 	"github.com/omec-project/webconsole/backend/logger"
@@ -477,9 +479,14 @@ func getSupportedDnns(slice configmodels.Slice, deviceGroups map[string]configmo
 		}
 	}
 	// Device groups of the same slice may serve the same DNN (e.g. one group per class of
-	// devices, each with its own UE IP pool), but the slice supports each DNN once.
-	slices.Sort(dnns)
-	return slices.Compact(dnns)
+	// devices, each with its own UE IP pool), but the slice supports each DNN once. DNNs are
+	// case-insensitive (TS 29.571 clause 5.3.2, TS 23.003 clause 9.1), so "internet" and
+	// "Internet" are one DNN: sorting by the folded name, then by the name itself, keeps the
+	// same spelling of it whatever order the groups come in.
+	slices.SortFunc(dnns, func(a, b string) int {
+		return cmp.Or(cmp.Compare(strings.ToLower(a), strings.ToLower(b)), cmp.Compare(a, b))
+	})
+	return slices.CompactFunc(dnns, strings.EqualFold)
 }
 
 func buildPccQos(ruleConfig configmodels.SliceApplicationFilteringRules) nfConfigApi.PccQos {

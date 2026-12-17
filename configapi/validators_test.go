@@ -61,6 +61,56 @@ func TestValidateFQDN(t *testing.T) {
 	}
 }
 
+// A DNN Network Identifier as TS 23.003 clause 9.1.1 defines it.
+func TestValidateDnn(t *testing.T) {
+	testCases := []struct {
+		dnn      string
+		expected bool
+	}{
+		{"internet", true},
+		{"Internet", true},
+		{"ims", true},
+		{"a", true},
+		{"5g", true},
+		{"iot.example-1.com", true},
+		{"internet2", true},
+		{genLongString(62), true},
+		{genLongString(30) + "." + genLongString(31), true},
+		{genLongString(63), false},
+		{genLongString(31) + "." + genLongString(31), false},
+		// 31 labels, 62 characters: 31 length octets and 32 letters encode to 63 octets.
+		{strings.Repeat("a.", 30) + "aa", true},
+		{strings.Repeat("a.", 31) + "a", false},
+		{"", false},
+		{"internet_1", false},
+		{"foo@bar", false},
+		{"inter net", false},
+		{"internet ", false},
+		{"internet\x00", false},
+		{"intérnet", false},
+		{"-internet", false},
+		{"internet-", false},
+		{"internet..example", false},
+		{".internet", false},
+		{"internet.", false},
+		{"*", false},
+		{"racing", false},
+		{"LAC1", false},
+		{"sgsn.example", false},
+		{"rnc", false},
+		{"internet.gprs", false},
+		{"internet.mnc001.mcc001.GPRS", false},
+		{"gprs", false},
+		{"gprs.example", true},
+	}
+
+	for _, tc := range testCases {
+		if r := isValidDnn(tc.dnn); r != tc.expected {
+			t.Errorf("isValidDnn(%q) = %v, want %v", tc.dnn, r, tc.expected)
+		}
+	}
+}
+
 func TestValidateUpfPort(t *testing.T) {
 	testCases := []struct {
 		port     string

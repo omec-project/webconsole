@@ -208,10 +208,11 @@ func validateUeDnnQos(qos *configmodels.DeviceGroupsIpDomainExpandedUeDnnQos, gr
 // cannot be served. Each entry is one DNN of the group: its QoS becomes that DNN's Session-AMBR and
 // its pool the one the SMF allocates from for that DNN. Two entries for the same DNN used to be
 // accepted, with their rates added into one Session-AMBR and both pools sent for the one DNN, and an
-// entry without a DNN was provisioned under an empty DNN. The case of a DNN is not significant
-// (TS 23.003 clause 9.1, which clause 9A applies to DNNs), so "internet" and "Internet" are the same
-// DNN. A pool is optional here, as before, but one that is given must be a prefix, and pools of one
-// group must not overlap: a UE address could then belong to either DNN.
+// entry without a DNN, or with one that is no DNN at all, was provisioned under that value. The
+// case of a DNN is not significant (TS 23.003 clause 9.1, which clause 9A applies to DNNs), so
+// "internet" and "Internet" are the same DNN. A pool is optional here, as before, but one that is
+// given must be a prefix, and pools of one group must not overlap: a UE address could then belong to
+// either DNN.
 func validateIpDomains(ipDomains []configmodels.DeviceGroupsIpDomainExpanded, groupName string) error {
 	type uePool struct {
 		dnn    string
@@ -224,6 +225,12 @@ func validateIpDomains(ipDomains []configmodels.DeviceGroupsIpDomainExpanded, gr
 		dnn := ipDomain.Dnn
 		if strings.TrimSpace(dnn) == "" {
 			return fmt.Errorf("missing dnn in ip-domains entry %d of device group %s", i, groupName)
+		}
+		// A DNN that is not one by TS 23.003 clause 9.1.1 is refused rather than corrected: a
+		// trimmed "internet " would be stored as something other than what the operator sent, and
+		// left as sent it would be a second DNN beside "internet".
+		if !isValidDnn(dnn) {
+			return fmt.Errorf("invalid dnn %q in device group %s: a DNN is dot-separated labels of letters, digits and hyphens, each beginning and ending with a letter or digit, at most 62 characters, not starting with rac, lac, sgsn or rnc and not ending in .gprs (TS 23.003 clause 9.1.1)", dnn, groupName)
 		}
 		key := strings.ToLower(dnn)
 		if previous, duplicate := dnns[key]; duplicate {

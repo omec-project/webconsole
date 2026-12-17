@@ -168,9 +168,15 @@ components:
       type: object
     device_groups_ip_domain_expanded:
       description: This is APN for device
+      required:
+        - dnn
       properties:
         dnn:
+          description: >-
+            Data Network Name (DNN Network Identifier, TS 23.003 clause 9.1.1). Dot-separated labels of ASCII letters, digits and hyphens, each beginning and ending with a letter or digit; at most 62 characters; must not start with rac, lac, sgsn or rnc, nor end in .gprs. Case is not significant.
           example: internet
+          maxLength: 62
+          pattern: '^(?![Rr][Aa][Cc]|[Ll][Aa][Cc]|[Ss][Gg][Ss][Nn]|[Rr][Nn][Cc])(?!(.*\.)?[Gg][Pp][Rr][Ss]$)[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$'
           type: string
         ue-ip-pool:
           description: UE IP address pool for this DNN, as an IP prefix.

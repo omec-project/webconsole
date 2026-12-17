@@ -1304,9 +1304,14 @@ const docTemplate = `{
         },
         "configmodels.DeviceGroupsIpDomainExpanded": {
             "type": "object",
+            "required": [
+                "dnn"
+            ],
             "properties": {
                 "dnn": {
-                    "type": "string"
+                    "description": "Data Network Name (DNN Network Identifier, TS 23.003 clause 9.1.1). Dot-separated labels of\nASCII letters, digits and hyphens, each beginning and ending with a letter or digit; at most\n62 characters; must not start with rac, lac, sgsn or rnc, nor end in .gprs. Case is not\nsignificant.",
+                    "type": "string",
+                    "maxLength": 62
                 },
                 "dns-primary": {
                     "type": "string"
@@ -1324,6 +1329,7 @@ const docTemplate = `{
                     "$ref": "#/definitions/configmodels.DeviceGroupsIpDomainExpandedUeDnnQos"
                 },
                 "ue-ip-pool": {
+                    "description": "UE IP address pool for this DNN, as an IP prefix.",
                     "type": "string"
                 }
             }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -88,6 +89,10 @@ func updateDeviceGroupInNetworkSlices(groupName string) error {
 
 func deviceGroupPostHelper(requestDeviceGroup configmodels.DeviceGroups, groupName string) (int, error) {
 	logger.ConfigLog.Infof("received device group: %s", groupName)
+
+	if err := validateIpDomains(requestDeviceGroup.IpDomainsExpanded, groupName); err != nil {
+		return http.StatusBadRequest, err
+	}
 
 	for i := range requestDeviceGroup.IpDomainsExpanded {
 		ipdomain := &requestDeviceGroup.IpDomainsExpanded[i]
@@ -195,6 +200,51 @@ func validateUeDnnQos(qos *configmodels.DeviceGroupsIpDomainExpandedUeDnnQos, gr
 	// traffic class is left to the existing handling of that case.
 	if qos.TrafficClass != nil && !isNonGbr5Qi(qos.TrafficClass.Qci) {
 		return fmt.Errorf("invalid traffic-class qci %d for DNN %s in device group %s: the subscribed default 5QI must be a standardized Non-GBR 5QI (5, 6, 7, 8, 9, 10, 69, 70, 79 or 80)", qos.TrafficClass.Qci, dnn, groupName)
+	}
+	return nil
+}
+
+// validateIpDomains refuses an ip-domains list whose DNNs cannot be told apart or whose UE IP pools
+// cannot be served. Each entry is one DNN of the group: its QoS becomes that DNN's Session-AMBR and
+// its pool the one the SMF allocates from for that DNN. Two entries for the same DNN used to be
+// accepted, with their rates added into one Session-AMBR and both pools sent for the one DNN, and an
+// entry without a DNN was provisioned under an empty DNN. The case of a DNN is not significant
+// (TS 23.003 clause 9.1, which clause 9A applies to DNNs), so "internet" and "Internet" are the same
+// DNN. A pool is optional here, as before, but one that is given must be a prefix, and pools of one
+// group must not overlap: a UE address could then belong to either DNN.
+func validateIpDomains(ipDomains []configmodels.DeviceGroupsIpDomainExpanded, groupName string) error {
+	type uePool struct {
+		dnn    string
+		pool   string
+		prefix netip.Prefix
+	}
+	dnns := make(map[string]string, len(ipDomains))
+	pools := make([]uePool, 0, len(ipDomains))
+	for i, ipDomain := range ipDomains {
+		dnn := ipDomain.Dnn
+		if strings.TrimSpace(dnn) == "" {
+			return fmt.Errorf("missing dnn in ip-domains entry %d of device group %s", i, groupName)
+		}
+		key := strings.ToLower(dnn)
+		if previous, duplicate := dnns[key]; duplicate {
+			return fmt.Errorf("DNN %s is configured more than once in device group %s (as %q and %q); configure each DNN once", dnn, groupName, previous, dnn)
+		}
+		dnns[key] = dnn
+
+		if ipDomain.UeIpPool == "" {
+			continue
+		}
+		prefix, err := netip.ParsePrefix(ipDomain.UeIpPool)
+		if err != nil {
+			return fmt.Errorf("invalid ue-ip-pool %q for DNN %s in device group %s: must be an IP prefix such as 10.91.0.0/16", ipDomain.UeIpPool, dnn, groupName)
+		}
+		prefix = prefix.Masked()
+		for _, other := range pools {
+			if other.prefix.Overlaps(prefix) {
+				return fmt.Errorf("ue-ip-pool %s for DNN %s overlaps ue-ip-pool %s for DNN %s in device group %s", ipDomain.UeIpPool, dnn, other.pool, other.dnn, groupName)
+			}
+		}
+		pools = append(pools, uePool{dnn: dnn, pool: ipDomain.UeIpPool, prefix: prefix})
 	}
 	return nil
 }

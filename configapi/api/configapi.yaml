@@ -129,6 +129,8 @@ components:
           example: pool1
           type: string
         ip-domains:
+          description: >-
+            One entry per DNN served to the group. Each entry needs a dnn, each DNN (compared without regard to case) may appear only once, and the ue-ip-pools of the entries must not overlap.
           items:
             $ref: '#/components/schemas/device_groups_ip_domain_expanded'
           type: array
@@ -171,6 +173,7 @@ components:
           example: internet
           type: string
         ue-ip-pool:
+          description: UE IP address pool for this DNN, as an IP prefix.
           example: 10.91.0.0/16
           type: string
         dns-primary:

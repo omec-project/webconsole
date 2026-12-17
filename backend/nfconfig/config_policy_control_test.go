@@ -289,6 +289,21 @@ func TestSyncPolicyControl(t *testing.T) {
 	}
 }
 
+// Device groups of one slice may serve the same DNN, as the earlier one-group-per-DNN layout does
+// for its shared DNNs; the slice still supports that DNN once.
+func TestGetSupportedDnnsListsEachDnnOnce(t *testing.T) {
+	dg1Name, dg1 := makeDeviceGroup(deviceGroupParams{name: "dg-a", dnn: dnnInternet, ueIpPool: "10.1.1.0/24"})
+	dg2Name, dg2 := makeDeviceGroup(deviceGroupParams{name: "dg-b", dnn: dnnInternet, ueIpPool: "10.1.2.0/24"})
+	dg2.IpDomainsExpanded = append(dg2.IpDomainsExpanded, configmodels.DeviceGroupsIpDomainExpanded{Dnn: "ims", UeIpPool: "10.2.0.0/24"})
+	slice := makePolicyControlNetworkSlice("001", "01", "1", testSd, []string{dg1Name, dg2Name}, nil)
+
+	got := getSupportedDnns(slice, map[string]configmodels.DeviceGroups{dg1Name: dg1, dg2Name: dg2})
+
+	if want := []string{"ims", dnnInternet}; !slices.Equal(got, want) {
+		t.Errorf("getSupportedDnns() = %v, want %v", got, want)
+	}
+}
+
 func ruleWithGuaranteedRates(gbrUl, gbrDl int32) configmodels.SliceApplicationFilteringRules {
 	rule := validSliceApplicationFilteringRule
 	rule.AppGbrUplink = gbrUl

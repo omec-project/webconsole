@@ -476,8 +476,10 @@ func getSupportedDnns(slice configmodels.Slice, deviceGroups map[string]configmo
 			dnns = append(dnns, dnn)
 		}
 	}
-	sort.Strings(dnns)
-	return dnns
+	// Device groups of the same slice may serve the same DNN (e.g. one group per class of
+	// devices, each with its own UE IP pool), but the slice supports each DNN once.
+	slices.Sort(dnns)
+	return slices.Compact(dnns)
 }
 
 func buildPccQos(ruleConfig configmodels.SliceApplicationFilteringRules) nfConfigApi.PccQos {

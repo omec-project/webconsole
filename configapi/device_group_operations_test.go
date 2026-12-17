@@ -704,6 +704,110 @@ func TestDeviceGroupPostRefusesA5QiThatCannotBeTheDefault(t *testing.T) {
 	}
 }
 
+// Each ip-domains entry is one DNN of the group, so entries that name no DNN, name the same DNN
+// (whose case is not significant, TS 23.003 clause 9.1) or carry a pool that cannot be served are
+// refused rather than merged or provisioned as given.
+func TestDeviceGroupPostValidatesIpDomains(t *testing.T) {
+	ims := func(pool string) configmodels.DeviceGroupsIpDomainExpanded {
+		ipDomain := deviceGroup(testGroupName).IpDomainsExpanded[0]
+		ipDomain.Dnn = "ims"
+		ipDomain.UeIpPool = pool
+		return ipDomain
+	}
+	testCases := []struct {
+		name         string
+		mutate       func(dg *configmodels.DeviceGroups)
+		expectedCode int
+		expectedText string
+	}{
+		{
+			name: "two DNNs with their own pools",
+			mutate: func(dg *configmodels.DeviceGroups) {
+				dg.IpDomainsExpanded = append(dg.IpDomainsExpanded, ims("172.248.0.0/24"))
+			},
+			expectedCode: http.StatusOK,
+		},
+		{
+			name: "a DNN without a pool",
+			mutate: func(dg *configmodels.DeviceGroups) {
+				dg.IpDomainsExpanded = append(dg.IpDomainsExpanded, ims(""))
+			},
+			expectedCode: http.StatusOK,
+		},
+		{
+			name:         "a missing DNN",
+			mutate:       func(dg *configmodels.DeviceGroups) { dg.IpDomainsExpanded[0].Dnn = "" },
+			expectedCode: http.StatusBadRequest,
+			expectedText: "missing dnn",
+		},
+		{
+			name:         "a blank DNN",
+			mutate:       func(dg *configmodels.DeviceGroups) { dg.IpDomainsExpanded[0].Dnn = "  " },
+			expectedCode: http.StatusBadRequest,
+			expectedText: "missing dnn",
+		},
+		{
+			name: "the same DNN twice",
+			mutate: func(dg *configmodels.DeviceGroups) {
+				dg.IpDomainsExpanded = append(dg.IpDomainsExpanded, dg.IpDomainsExpanded[0])
+				dg.IpDomainsExpanded[1].UeIpPool = "172.248.0.0/24"
+			},
+			expectedCode: http.StatusBadRequest,
+			expectedText: "more than once",
+		},
+		{
+			name: "the same DNN in another case",
+			mutate: func(dg *configmodels.DeviceGroups) {
+				dg.IpDomainsExpanded = append(dg.IpDomainsExpanded, ims("172.248.0.0/24"))
+				dg.IpDomainsExpanded[1].Dnn = "Internet"
+			},
+			expectedCode: http.StatusBadRequest,
+			expectedText: "more than once",
+		},
+		{
+			name:         "a pool that is not a prefix",
+			mutate:       func(dg *configmodels.DeviceGroups) { dg.IpDomainsExpanded[0].UeIpPool = "172.250.1.0" },
+			expectedCode: http.StatusBadRequest,
+			expectedText: "invalid ue-ip-pool",
+		},
+		{
+			name: "overlapping pools",
+			// The fixture's pool, 172.250.1.0/16, is 172.250.0.0/16 once masked.
+			mutate: func(dg *configmodels.DeviceGroups) {
+				dg.IpDomainsExpanded = append(dg.IpDomainsExpanded, ims("172.250.200.0/24"))
+			},
+			expectedCode: http.StatusBadRequest,
+			expectedText: "overlaps",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			originalDBClient := dbadapter.CommonDBClient
+			defer func() { dbadapter.CommonDBClient = originalDBClient }()
+			dbMock := &DeviceGroupMockDBClient{}
+			dbadapter.CommonDBClient = dbMock
+
+			dg := deviceGroup(testGroupName)
+			tc.mutate(&dg)
+			w := postDeviceGroup(t, dg)
+
+			if w.Code != tc.expectedCode {
+				t.Fatalf("expected %d, got %d: %s", tc.expectedCode, w.Code, w.Body.String())
+			}
+			if tc.expectedCode == http.StatusOK {
+				return
+			}
+			if !strings.Contains(w.Body.String(), tc.expectedText) {
+				t.Errorf("expected the error to say %q, got %s", tc.expectedText, w.Body.String())
+			}
+			if len(dbMock.postData) != 0 {
+				t.Errorf("the device group was stored although the request was refused: %+v", dbMock.postData)
+			}
+		})
+	}
+}
+
 // The stored rates are bps, so the stored unit has to be bps as well. Left as posted it makes the
 // document multiply its own rates every time an operator's tool reads it and writes it back.
 func TestDeviceGroupPostStoresRatesInBpsAndSaysSo(t *testing.T) {
